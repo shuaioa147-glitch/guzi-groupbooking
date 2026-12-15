@@ -1,0 +1,27 @@
+# Maven 编译产物
+target/
+pom.xml.tag
+pom.xml.releaseBackup
+pom.xml.versionsBackup
+pom.xml.next
+release.properties
+
+# IntelliJ IDEA / Eclipse / VSCode 个人配置
+.idea/
+*.iws
+*.iml
+*.ipr
+out/
+.classpath
+.project
+.settings/
+.vscode/
+
+# 日志与临时文件
+*.log
+*.tmp
+logs/
+
+# 操作系统文件
+.DS_Store
+Thumbs.db

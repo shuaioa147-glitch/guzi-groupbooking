@@ -1,0 +1,85 @@
+server:
+  port: 8080 # 后端服务监听的端口号，浏览器通过 http://localhost:8080 访问
+
+spring:
+  application:
+    name: guzi-group-buy
+
+  # 文件上传大小限制（单张图片最大 10MB）
+  servlet:
+    multipart:
+      max-file-size: 10MB
+      max-request-size: 20MB
+
+  # 数据库连接配置（对应 docker-compose.yml 里的 mysql 服务）
+  datasource:
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    url: jdbc:mysql://localhost:3306/guzi_group_buy?serverTimezone=Asia/Shanghai&useUnicode=true&characterEncoding=utf-8&zeroDateTimeBehavior=convertToNull&useSSL=false&allowPublicKeyRetrieval=true
+    username: root
+    password: root123456
+
+  # Redis 7 连接配置（对应 docker-compose.yml 里的 redis 服务）
+  data:
+    redis:
+      host: localhost
+      port: 6379
+      database: 0
+      timeout: 5s
+
+# MyBatis-Plus 全局配置
+mybatis-plus:
+  configuration:
+    map-underscore-to-camel-case: true # 自动把数据库下划线字段(create_time)转成 Java 驼峰(createTime)
+    log-impl: org.apache.ibatis.logging.stdout.StdOutImpl # 开发阶段在控制台打印 SQL，方便排查问题
+  global-config:
+    db-config:
+      logic-delete-field: isDeleted # 逻辑删除字段名
+      logic-delete-value: 1         # 1 代表已删除
+      logic-not-delete-value: 0     # 0 代表正常
+
+# Springdoc OpenAPI 3 配置
+springdoc:
+  swagger-ui:
+    path: /swagger-ui.html
+    tags-sorter: alpha
+    operations-sorter: alpha
+  api-docs:
+    path: /v3/api-docs
+  group-configs:
+    - group: 'default'
+      paths-to-match: '/**'
+      packages-to-scan: com.guzi.controller # 只扫描 controller 包下的接口生成文档
+
+# Knife4j 4.x 美化界面配置（启动后访问 http://localhost:8080/doc.html）
+# 注：关闭旧版 enable 增强扩展以兼容 Springdoc 2.8.x，不影响 /doc.html 页面与在线调试
+knife4j:
+  enable: false
+  setting:
+    language: zh_cn
+
+# Sa-Token 双端鉴权配置
+sa-token:
+  # 前端在 HTTP 请求头(Header)里携带 Token 时的键名
+  token-name: Authorization
+  # Token 有效期：7 天（单位：秒）
+  timeout: 604800
+  # 允许同一账号多端并发登录
+  is-concurrent: true
+  # 每次登录生成独立 Token
+  is-share: false
+  # JWT 签名密钥（生产环境务必放环境变量里，不要写死在代码库）
+  jwt-secret-key: guzi-group-buy-super-secret-jwt-key-2026
+  # 关闭控制台 ASCII 图标，日志更清爽
+  is-print: false
+
+# MinIO 私有对象存储配置（对应 docker-compose.yml 里的 minio 服务）
+minio:
+  endpoint: http://localhost:9000
+  access-key: minioadmin
+  secret-key: minioadmin123
+  bucket-name: guzi-images
+
+# 谷子拼团业务自定义配置
+guzi:
+  # 定金支付超时时间（秒），正式环境 900 秒（15分钟），学习测试可按需改小如 30 秒
+  deposit-timeout-seconds: 900

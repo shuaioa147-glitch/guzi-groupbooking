@@ -1,0 +1,56 @@
+# ==============================================================================
+# 谷子拼团排表与合箱履约系统 - 本地开发环境一键编排 (Docker Compose)
+# 作用：一条命令同时启动 MySQL 8、Redis 7、MinIO，免去手动安装和配置烦恼
+# 启动命令：在本文件所在目录打开终端，输入 docker compose up -d
+# ==============================================================================
+
+services:
+  # 1. MySQL 8 数据库（存所有业务表数据）
+  mysql:
+    image: mysql:8.0
+    container_name: guzi-mysql
+    restart: unless-stopped
+    ports:
+      - "3306:3306"                         # 本机 3306 端口 -> 容器 3306 端口
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456       # root 管理员密码（开发阶段用）
+      MYSQL_DATABASE: guzi_group_buy        # 启动时自动创建这个数据库
+      TZ: Asia/Shanghai                     # 东八区北京时间，防止时间差 8 小时
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_0900_ai_ci
+    volumes:
+      - ./sql/schema.sql:/docker-entrypoint-initdb.d/schema.sql # 首次启动自动执行建表 SQL
+      - mysql_data:/var/lib/mysql           # 数据持久化，重启容器不丢数据
+
+  # 2. Redis 7 缓存与排表队列（高并发抢坑 ZSET、延迟队列、热门缓存）
+  redis:
+    image: redis:7.2-alpine
+    container_name: guzi-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    command: redis-server --appendonly yes  # 开启 AOF 持久化，防止重启丢排表数据
+    volumes:
+      - redis_data:/data
+
+  # 3. MinIO 私有对象存储（存谷子实拍图、角色柄图，免费替代阿里云 OSS）
+  # 注：MinIO 官方已停更 Docker Hub 免费镜像，改用社区维护的完全兼容镜像 pgsty/minio:latest
+  minio:
+    image: pgsty/minio:latest
+    container_name: guzi-minio
+    restart: unless-stopped
+    ports:
+      - "9000:9000"                         # API 端口（Java 代码连这个端口上传图片）
+      - "9001:9001"                         # 网页控制台端口（浏览器访问 http://localhost:9001）
+    environment:
+      MINIO_ROOT_USER: minioadmin           # 控制台账号
+      MINIO_ROOT_PASSWORD: minioadmin123    # 控制台密码
+    command: server /data --console-address ":9001"
+    volumes:
+      - minio_data:/data
+
+volumes:
+  mysql_data:
+  redis_data:
+  minio_data:

@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <!-- 继承 Spring Boot 3.4 官方父工程（自动管好几百个基础依赖的版本，避免冲突） -->
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>3.4.5</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.guzi</groupId>
+    <artifactId>guzi-group-buy</artifactId>
+    <version>1.0.0-SNAPSHOT</version>
+    <!-- packaging 必须是 pom，表示它是一个聚合父工程，本身不写业务代码 -->
+    <packaging>pom</packaging>
+
+    <name>guzi-group-buy</name>
+    <description>谷子拼团排表与合箱履约系统</description>
+
+    <!-- 声明 3 个子模块：公共层、数据模型层、核心业务层 -->
+    <modules>
+        <module>guzi-common</module>
+        <module>guzi-pojo</module>
+        <module>guzi-server</module>
+    </modules>
+
+    <!-- 统一锁定 JDK 和第三方组件版本，改版本只需改这里 -->
+    <properties>
+        <java.version>17</java.version>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <knife4j.version>4.5.0</knife4j.version>
+        <springdoc.version>2.8.8</springdoc.version>
+        <swagger-annotations.version>2.2.30</swagger-annotations.version>
+        <mybatis-plus.version>3.5.9</mybatis-plus.version>
+        <lombok.version>1.18.36</lombok.version>
+        <sa-token.version>1.39.0</sa-token.version>
+        <minio.version>8.5.12</minio.version>
+        <redisson.version>3.45.0</redisson.version>
+        <fastexcel.version>1.1.0</fastexcel.version>
+    </properties>
+
+    <!-- 依赖版本统一管理区（子模块按需引用，不需要再写 version） -->
+    <dependencyManagement>
+        <dependencies>
+            <!-- 子模块互相引用 -->
+            <dependency>
+                <groupId>com.guzi</groupId>
+                <artifactId>guzi-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.guzi</groupId>
+                <artifactId>guzi-pojo</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <!-- Knife4j OpenAPI 3 前端美化 UI（纯静态页面，零版本冲突） -->
+            <dependency>
+                <groupId>com.github.xiaoymin</groupId>
+                <artifactId>knife4j-openapi3-ui</artifactId>
+                <version>${knife4j.version}</version>
+            </dependency>
+            <!-- Springdoc OpenAPI 3 引擎（完美兼容 Spring Boot 3.4+） -->
+            <dependency>
+                <groupId>org.springdoc</groupId>
+                <artifactId>springdoc-openapi-starter-webmvc-ui</artifactId>
+                <version>${springdoc.version}</version>
+            </dependency>
+            <!-- Swagger 注解版本与 springdoc 2.8.8 内置的 swagger-core 2.2.30 严格对齐 -->
+            <dependency>
+                <groupId>io.swagger.core.v3</groupId>
+                <artifactId>swagger-annotations-jakarta</artifactId>
+                <version>${swagger-annotations.version}</version>
+            </dependency>
+
+            <!-- MyBatis-Plus (Spring Boot 3 专用 starter + 3.5.9 起独立拆分的分页插件模块) -->
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-spring-boot3-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-jsqlparser</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-annotation</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+
+            <!-- Sa-Token 权限认证 + JWT 插件 -->
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-spring-boot3-starter</artifactId>
+                <version>${sa-token.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>cn.dev33</groupId>
+                <artifactId>sa-token-jwt</artifactId>
+                <version>${sa-token.version}</version>
+            </dependency>
+
+            <!-- MinIO 私有对象存储 SDK -->
+            <dependency>
+                <groupId>io.minio</groupId>
+                <artifactId>minio</artifactId>
+                <version>${minio.version}</version>
+            </dependency>
+
+            <!-- Redisson 核心客户端（延迟队列 RDelayedQueue + 分布式锁） -->
+            <dependency>
+                <groupId>org.redisson</groupId>
+                <artifactId>redisson</artifactId>
+                <version>${redisson.version}</version>
+            </dependency>
+
+            <!-- FastExcel（2026 新一代高性能 Excel 读写框架，替代原生 POI 与停更的 EasyExcel） -->
+            <dependency>
+                <groupId>cn.idev.excel</groupId>
+                <artifactId>fastexcel</artifactId>
+                <version>${fastexcel.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <!-- 所有子模块都会默认拥有的基础工具：Lombok（省去手写 getter/setter） -->
+    <dependencies>
+        <dependency>
+            <groupId>org.projectlombok</groupId>
+            <artifactId>lombok</artifactId>
+            <version>${lombok.version}</version>
+            <optional>true</optional>
+        </dependency>
+    </dependencies>
+</project>

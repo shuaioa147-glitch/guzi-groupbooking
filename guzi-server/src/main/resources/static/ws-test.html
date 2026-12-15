@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <title>谷子拼团 - WebSocket 实时推送测试台</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; background: #f7f8fa; }
+        .card { background: #fff; border-radius: 12px; padding: 24px; box-shadow: 0 2px 12px rgba(0,0,0,0.08); }
+        h2 { margin-top: 0; color: #1f2937; }
+        .row { display: flex; gap: 10px; margin-bottom: 16px; align-items: center; }
+        select, input, button { padding: 8px 12px; border-radius: 6px; border: 1px solid #d1d5db; font-size: 14px; }
+        button { background: #2563eb; color: #fff; border: none; cursor: pointer; }
+        button.close { background: #ef4444; }
+        #log { background: #111827; color: #10b981; padding: 16px; border-radius: 8px; min-height: 240px; font-family: Consolas, monospace; font-size: 13px; white-space: pre-wrap; overflow-y: auto; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2>🔔 谷子拼团 WebSocket 实时推送验收台</h2>
+    <p style="color:#6b7280;font-size:14px;">
+        选择角色和 ID 点击连接，即可实时接收：<b>候补递补上位通知（买家端）</b> 或 <b>新合箱包裹待打包提醒（团长端）</b>。
+    </p>
+    <div class="row">
+        <select id="role">
+            <option value="buyer">买家端 (buyer)</option>
+            <option value="leader">团长端 (leader)</option>
+        </select>
+        <input id="userId" type="text" value="3" placeholder="输入用户ID，如 3" style="width:140px;">
+        <button onclick="connect()">建立长连接</button>
+        <button class="close" onclick="disconnect()">断开</button>
+    </div>
+    <div id="log">等待建立连接...</div>
+</div>
+
+<script>
+    let ws = null;
+    function appendLog(text) {
+        const el = document.getElementById('log');
+        const time = new Date().toLocaleTimeString();
+        el.textContent += `\n[${time}] ${text}`;
+        el.scrollTop = el.scrollHeight;
+    }
+    function connect() {
+        if (ws) ws.close();
+        const role = document.getElementById('role').value;
+        const userId = document.getElementById('userId').value.trim();
+        const url = `ws://localhost:8080/ws/${role}/${userId}`;
+        ws = new WebSocket(url);
+        ws.onopen = () => appendLog(`✅ 已连接到 ${url}，正在监听服务端实时推送...`);
+        ws.onmessage = (e) => appendLog(`📩 收到实时推送消息：\n${e.data}`);
+        ws.onclose = () => appendLog(`❌ 连接已关闭`);
+        ws.onerror = () => appendLog(`⚠️ 连接发生异常，请确认后端已启动`);
+    }
+    function disconnect() {
+        if (ws) { ws.close(); ws = null; }
+    }
+</script>
+</body>
+</html>
