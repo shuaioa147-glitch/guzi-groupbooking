@@ -34,3 +34,6 @@ __pycache__/
 .pytest_cache/
 .env
 *.docx
+
+# 独立拆分的 Python AI 智能体仓库（已迁移至 shuaioa147-glitch/guzi-ai-agent）
+guzi-ai-agent/
