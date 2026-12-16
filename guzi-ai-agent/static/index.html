@@ -1,0 +1,282 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Guzi AI Agent · 谷子拼团智能体与 RAG 演示台</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --panel: #1e293b;
+            --border: #334155;
+            --accent: #38bdf8;
+            --accent-2: #818cf8;
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --success: #34d399;
+            --warn: #fbbf24;
+        }
+        * { box-sizing: border-box; }
+        body {
+            margin: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        header {
+            padding: 14px 24px;
+            background: rgba(30, 41, 59, 0.9);
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+        }
+        .brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 16px; }
+        .badge {
+            font-size: 12px; padding: 3px 9px; border-radius: 999px;
+            background: rgba(56, 189, 248, 0.15); color: var(--accent); border: 1px solid rgba(56, 189, 248, 0.35);
+        }
+        .controls { display: flex; align-items: center; gap: 10px; }
+        select, button {
+            background: var(--panel); color: var(--text); border: 1px solid var(--border);
+            padding: 6px 12px; border-radius: 8px; font-size: 13px; cursor: pointer;
+        }
+        button.primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            border: none; color: #0f172a; font-weight: 700;
+        }
+        .quick-bar {
+            padding: 10px 24px;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            gap: 8px;
+            overflow-x: auto;
+            background: #131c31;
+        }
+        .chip {
+            white-space: nowrap; font-size: 12px; padding: 6px 12px; border-radius: 999px;
+            background: rgba(129, 140, 248, 0.12); color: #cbd5e1; border: 1px solid rgba(129, 140, 248, 0.3);
+            cursor: pointer; transition: 0.15s;
+        }
+        .chip:hover { background: rgba(56, 189, 248, 0.22); color: #fff; }
+        main {
+            flex: 1;
+            overflow-y: auto;
+            padding: 20px 24px;
+            max-width: 980px;
+            width: 100%;
+            margin: 0 auto;
+            display: flex;
+            flex-direction: column;
+            gap: 16px;
+        }
+        .msg { display: flex; flex-direction: column; gap: 8px; max-width: 88%; }
+        .msg.user { align-self: flex-end; }
+        .msg.ai { align-self: flex-start; width: 100%; }
+        .bubble {
+            padding: 12px 16px; border-radius: 12px; line-height: 1.65; font-size: 14px;
+            white-space: pre-wrap; word-break: break-word;
+        }
+        .msg.user .bubble { background: #2563eb; color: #fff; border-bottom-right-radius: 4px; }
+        .msg.ai .bubble { background: var(--panel); border: 1px solid var(--border); border-bottom-left-radius: 4px; }
+        .trace-box {
+            background: #0b1220; border: 1px solid var(--border); border-radius: 10px;
+            padding: 10px 14px; font-size: 12px; color: var(--muted);
+        }
+        .trace-box summary { cursor: pointer; font-weight: 600; color: var(--accent); outline: none; }
+        .trace-item { margin-top: 8px; padding-top: 8px; border-top: 1px dashed #253247; font-family: Consolas, monospace; }
+        .tag-ok { color: var(--success); }
+        .tag-warn { color: var(--warn); }
+        footer {
+            padding: 14px 24px;
+            border-top: 1px solid var(--border);
+            background: var(--panel);
+        }
+        .input-wrap {
+            max-width: 980px; margin: 0 auto; display: flex; gap: 10px;
+        }
+        textarea {
+            flex: 1; resize: none; height: 46px; padding: 11px 14px;
+            border-radius: 10px; border: 1px solid var(--border);
+            background: var(--bg); color: var(--text); font-size: 14px; font-family: inherit;
+        }
+        textarea:focus { outline: 1px solid var(--accent); }
+    </style>
+</head>
+<body>
+<header>
+    <div class="brand">
+        <span>🤖 Guzi AI Agent</span>
+        <span class="badge" id="statusBadge">加载服务状态...</span>
+    </div>
+    <div class="controls">
+        <label style="font-size:13px;color:var(--muted);">当前身份：</label>
+        <select id="roleSelect">
+            <option value="buyer">🛍️ 买家模式 (buyer)</option>
+            <option value="leader">👑 团长模式 (leader)</option>
+        </select>
+        <button onclick="window.open('/docs', '_blank')">FastAPI Swagger</button>
+        <button onclick="clearChat()">清空会话</button>
+    </div>
+</header>
+
+<div class="quick-bar">
+    <span class="chip" onclick="quickAsk('buyer', '货到了但尾款没补能合箱吗？阶梯运费怎么算？')">📚 查规则：合箱红线与阶梯运费</span>
+    <span class="chip" onclick="quickAsk('buyer', '帮我查下个人云储物柜里哪些谷子可以合箱？')">📦 调Java：查云储物柜与运费试算</span>
+    <span class="chip" onclick="quickAsk('leader', '我进了2盒成本300元，帮我算个不亏本调价方案并建草稿池')">🧮 调Java：团长防亏本调价+建草稿池</span>
+    <span class="chip" onclick="quickAsk('leader', '帮我拉一下今天的工作台经营看板')">📊 调Java：团长经营数据看板</span>
+    <span class="chip" onclick="quickAsk('buyer', '帮我拉一下今天的工作台经营看板')">🔒 安全实验：买家越权查团长看板</span>
+</div>
+
+<main id="chatList">
+    <div class="msg ai">
+        <div class="bubble">👋 欢迎来到 <b>谷子拼团 AI 智能体演示台</b>！
+本服务基于 <b>Python FastAPI + Hybrid RAG（BM25+向量 RRF 融合）+ ReAct Tool Calling + SSE 流式输出</b> 构建，并实时对接你的 <b>Java Spring Boot 3</b> 后端。
+点击上方快捷标签，即可直接体验 RAG 知识问答、跨服务调用 Java 接口与工具级 RBAC 权限拦截！</div>
+    </div>
+</main>
+
+<footer>
+    <div class="input-wrap">
+        <textarea id="msgInput" placeholder="输入问题，例如：跑单递补机制是什么？ / 我进了2盒成本300元帮我算调价...（Enter 发送）"></textarea>
+        <button class="primary" id="sendBtn" onclick="sendMessage()">发送</button>
+    </div>
+</footer>
+
+<script>
+    const sessionId = "web-" + Math.random().toString(36).slice(2, 10);
+
+    async function loadHealth() {
+        try {
+            const res = await fetch("/api/health");
+            const data = await res.json();
+            document.getElementById("statusBadge").textContent =
+                `模式: ${data.mode} · RAG切片: ${data.indexed_chunks} · 工具: ${data.registered_tools}`;
+        } catch (e) {
+            document.getElementById("statusBadge").textContent = "服务未连接";
+        }
+    }
+    loadHealth();
+
+    function quickAsk(role, text) {
+        document.getElementById("roleSelect").value = role;
+        document.getElementById("msgInput").value = text;
+        sendMessage();
+    }
+
+    async function clearChat() {
+        await fetch(`/api/session/${sessionId}`, { method: "DELETE" });
+        document.getElementById("chatList").innerHTML = "";
+    }
+
+    document.getElementById("msgInput").addEventListener("keydown", (e) => {
+        if (e.key === "Enter" && !e.shiftKey) {
+            e.preventDefault();
+            sendMessage();
+        }
+    });
+
+    async function sendMessage() {
+        const input = document.getElementById("msgInput");
+        const text = input.value.trim();
+        if (!text) return;
+
+        const role = document.getElementById("roleSelect").value;
+        input.value = "";
+        const sendBtn = document.getElementById("sendBtn");
+        sendBtn.disabled = true;
+
+        const chatList = document.getElementById("chatList");
+        const userEl = document.createElement("div");
+        userEl.className = "msg user";
+        userEl.innerHTML = `<div class="bubble"></div>`;
+        userEl.querySelector(".bubble").textContent = `[${role === "leader" ? "👑团长" : "🛍️买家"}] ${text}`;
+        chatList.appendChild(userEl);
+
+        const aiEl = document.createElement("div");
+        aiEl.className = "msg ai";
+        const ragBox = document.createElement("details");
+        ragBox.className = "trace-box";
+        ragBox.style.display = "none";
+        const toolBox = document.createElement("details");
+        toolBox.className = "trace-box";
+        toolBox.open = true;
+        toolBox.style.display = "none";
+        const bubble = document.createElement("div");
+        bubble.className = "bubble";
+        bubble.textContent = "思考与检索中...";
+
+        aiEl.appendChild(ragBox);
+        aiEl.appendChild(toolBox);
+        aiEl.appendChild(bubble);
+        chatList.appendChild(aiEl);
+        chatList.scrollTop = chatList.scrollHeight;
+
+        let fullAnswer = "";
+        const toolTraces = [];
+
+        try {
+            const resp = await fetch("/api/chat/stream", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ session_id: sessionId, role, message: text })
+            });
+
+            const reader = resp.body.getReader();
+            const decoder = new TextDecoder("utf-8");
+            let buffer = "";
+            let currentEvent = "message";
+
+            while (true) {
+                const { value, done } = await reader.read();
+                if (done) break;
+                buffer += decoder.decode(value, { stream: true });
+                const lines = buffer.split("\n");
+                buffer = lines.pop() || "";
+
+                for (const rawLine of lines) {
+                    const line = rawLine.trim();
+                    if (!line) continue;
+                    if (line.startsWith("event:")) {
+                        currentEvent = line.slice(6).trim();
+                    } else if (line.startsWith("data:")) {
+                        const data = JSON.parse(line.slice(5).trim());
+                        if (currentEvent === "meta" && data.rag_sources?.length) {
+                            ragBox.style.display = "block";
+                            ragBox.innerHTML = `<summary>🔍 Hybrid RAG 命中 ${data.rag_sources.length} 条知识切片（点击展开）</summary>` +
+                                data.rag_sources.map(s =>
+                                    `<div class="trace-item">📄 <b>${s.doc_name}</b> · [${s.section}] (RRF分: ${s.score})</div>`
+                                ).join("");
+                        } else if (currentEvent === "tool") {
+                            toolTraces.push(data);
+                            toolBox.style.display = "block";
+                            toolBox.innerHTML = `<summary>⚙️ Agent Tool Calling 轨迹（共调用 ${toolTraces.length} 次工具）</summary>` +
+                                toolTraces.map(t =>
+                                    `<div class="trace-item">
+                                        <span class="${t.success ? 'tag-ok' : 'tag-warn'}">${t.success ? '✅' : '⚠️'} ${t.tool_name}</span>
+                                        <br/>入参: ${JSON.stringify(t.arguments)}
+                                        <br/>返回预览: ${t.result_preview}
+                                    </div>`
+                                ).join("");
+                        } else if (currentEvent === "token") {
+                            fullAnswer += data.content;
+                            bubble.textContent = fullAnswer;
+                            chatList.scrollTop = chatList.scrollHeight;
+                        }
+                    }
+                }
+            }
+        } catch (err) {
+            bubble.textContent = "请求异常：" + err.message;
+        } finally {
+            sendBtn.disabled = false;
+        }
+    }
+</script>
+</body>
+</html>
